@@ -10,8 +10,9 @@ Output: data/processed/{train,val,test}.tsv, one pair per line, no header:
 What this does, in order:
   1. Drop the attribution column and reorder each pair to French -> English.
   2. Minimal cleanup: Unicode NFC, no-break spaces -> ordinary spaces,
-     collapse runs of whitespace, trim. Nothing else (case, punctuation and
-     apostrophes are left for the tokenizer to deal with).
+     curly apostrophes -> ', invisible characters removed, runs of
+     whitespace collapsed, ends trimmed. Nothing else (case and punctuation
+     are left for the tokenizer to deal with).
   3. Drop exact duplicate pairs.
   4. Grouped split: pairs that share a sentence -- on either side -- are
      linked, and every linked group goes to the same split. That way no
@@ -34,7 +35,11 @@ DOWNLOAD_URL = "https://www.manythings.org/anki/fra-eng.zip"
 
 # No-break and thin spaces. French typography puts one before ! ? : ;
 # ("Va !"), and Tatoeba is inconsistent about which kind it uses.
-ODD_SPACES = re.compile("[    ]")
+ODD_SPACES = re.compile("[\u00a0\u202f\u2007\u2009]")
+# Curly apostrophes -> straight, so "C’est" and "C'est" are the same word.
+APOSTROPHES = re.compile("[\u2018\u2019\u02bc]")
+# Zero-width spaces/joiners, word joiner, byte-order mark, soft hyphen.
+INVISIBLES = re.compile("[\u200b\u200c\u200d\u2060\ufeff\u00ad]")
 WHITESPACE_RUN = re.compile(r"\s+")
 
 
@@ -49,6 +54,8 @@ def missing_raw_message(raw_path: Path) -> str:
 def clean(text: str) -> str:
     text = unicodedata.normalize("NFC", text)
     text = ODD_SPACES.sub(" ", text)
+    text = APOSTROPHES.sub("'", text)
+    text = INVISIBLES.sub("", text)
     return WHITESPACE_RUN.sub(" ", text).strip()
 
 
