@@ -1,0 +1,21 @@
+[project]
+name = "fr2en"
+version = "0.1.0"
+description = "A from-scratch encoder-decoder transformer for French-to-English translation"
+requires-python = ">=3.12"
+dependencies = [
+    "numpy>=2.5.4",
+    "torch>=2.14.1",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.1.1",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
