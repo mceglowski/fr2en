@@ -1,0 +1,101 @@
+from fr2en.tokenizer import split_words
+import re
+import pytest
+import os
+from pathlib import Path
+
+NUMERIC = "01234567989" # need to define explicitly since Python definition is too broad
+
+CASES = [
+        ("Mark my words", [" Mark", " my", " words"]),
+        ("Il est né en 1990.", [" Il", " est", " né", " en", " 1", "9", "9", "0", "."]),
+        ("Wait...", [" Wait", "..."]),
+        ("Où est-il ??", [" Où", " est", "-", "il", " ??"]),
+        ("Qu'est-ce que c'est ?" , [ " Qu'est", "-", "ce", " que", " c'est", " ?"]),
+        ("« Bonjour ! »", [" «", " Bonjour", " !", " »"]),
+        ('He said, "Hi."', [" He", " said", ",", ' "', "Hi", '."']),
+        ('6h30', [' 6', 'h', '3', '0']),
+        ('1970s, 17e:', [' 1', '9','7', '0', 's', ',', ' 1', '7', 'e', ':']),
+        ('Ça fait un bail...', [' Ça', ' fait', ' un', ' bail', "..."]),
+        ("Qu'est-ce que c'est que ça ?!", [" Qu'est", '-', 'ce', ' que', " c'est" , " que", " ça",  " ?!"]),
+        ('"Did it hurt when you fell?" "You bet."', [' "', "Did", " it", " hurt", " when", " you", " fell",  '?"', ' "', "You", " bet", '."']),
+        ("« Oui, et pas qu'un peu. »", [' «', ' Oui', ',', ' et', " pas", " qu'un", " peu", ".", " »"]),
+    ]  
+    
+
+@pytest.mark.parametrize(
+    ("sentence", "words"), CASES
+)
+def test_reassemble(sentence: str, words: list[str]):
+    a = "".join(words)
+    assert a == " " + sentence
+
+
+@pytest.mark.parametrize(
+    ("s", "expected"), CASES
+)
+def test_basic_split(s: str, expected: list[str]):
+    a = split_words(s)
+    assert a == expected
+
+
+def test_empty():
+    a = split_words('')
+    assert a == []
+    
+def test_punct_only():
+    a = split_words('...')
+    assert a == [" ..."]
+
+@pytest.fixture(scope="module")
+def training_sentences():
+    curr_path = Path(__file__)
+    root = curr_path.parent.parent
+    path = os.path.join(root, "data/processed/train.tsv")
+    print(f"path is {path}")
+    with open(path, encoding="utf-8") as f:
+        return [part for line in f for part in line.rstrip().split("\t") ]
+        
+@pytest.fixture(scope="module")
+def training_words(training_sentences):
+    return [word for line in training_sentences for word in split_words(line)]
+    
+        
+def test_no_empty_strings(training_words):
+    for w in training_words:
+        assert w != ''
+
+def test_no_spaces_in_word(training_words):
+    for w in training_words:
+        assert ' ' not in w[1:]
+            
+def test_all_single_digits(training_words):
+    for w in training_words:
+        w = w.removeprefix(' ')
+        if w in NUMERIC
+             assert len(w) == 1
+
+def test_invariant_types(training_words):
+    
+    for w in training_words:
+        w = w.removeprefix(' ')
+        if w in NUMERIC:
+            continue
+        
+        is_alphanum = any(l.isalpha() or l == "'" for l in w)
+            
+        # alphanumeric strings must only contain letters and apostrophes
+        if is_alphanum:
+            assert all(l.isalpha() or l == "'" for l in w)
+            
+        # punctuation strings must not contain a number
+        else:
+            assert not any(l.isnumeric() for l in w)
+                
+            
+def test_round_trip(training_sentences):
+
+    for l in training_sentences:
+        round_trip = ''.join(split_words(l))
+        assert ' ' + l == round_trip
+        
