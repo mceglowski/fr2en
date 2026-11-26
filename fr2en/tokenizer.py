@@ -4,6 +4,36 @@ from collections import Counter
 NUMERIC = "0123456789" # need to define explicitly since Python definition is too broad
 
 
+class BPETokenizer:
+    
+    def train(self, wcounts: Counter, desired_size=8000):
+        self.merge_list = []
+        self.vocab = set()
+        for k in wcounts.keys():
+            for letter in k:
+                self.vocab.add(letter)
+                
+        print(len(self.vocab))
+        while len(self.vocab) < desired_size:
+        
+            pairs   = count_pairs(wcounts)
+            (pair, cnt) = top_result(pairs)
+            
+            #TODO stop if the count is one
+            if cnt == 1:
+                print(f"reached single tokens, ending")
+                break
+                
+            if not len(self.vocab) % 200:
+                print(f"what: <<{pair}>> {cnt} vocab: {len(self.vocab)}")
+            wcounts = apply_merge(wcounts, pair)
+            self.vocab.add(''.join(pair))
+            self.merge_list.append(pair)
+
+        #print(f"final vocab {self.vocab}")
+        self.vocab_size = len(self.vocab)
+        return self.merge_list
+
 def split_words(sentence: str) -> list[str]:
     
     words = sentence.split()
@@ -97,3 +127,10 @@ def top_result(table):
     lstring = lowest[0]
     val     = lowest[1]
     return lstring, val
+    
+def vocab_size(table):
+    c = Counter()
+    for elem in table.keys():
+        for letter in elem:
+            c[letter] += 1
+    return len(c.keys())

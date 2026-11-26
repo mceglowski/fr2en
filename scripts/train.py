@@ -3,7 +3,9 @@ from fr2en.tokenizer import count_words
 from fr2en.tokenizer import count_pairs
 from fr2en.tokenizer import top_result
 from fr2en.tokenizer import apply_merge
+from fr2en.tokenizer import vocab_size
 
+from fr2en.tokenizer import BPETokenizer
 
 file = "data/processed/smalltrain.tsv"
 
@@ -15,10 +17,7 @@ wcounts = count_words(words)
 
 print(f"found {len(wcounts)} distinct words")
 
-for i in range(1,1000):
-    pairs   = count_pairs(wcounts)
-    (pair, cnt) = top_result(pairs)
-    print(f"what: <<{pair}>> {cnt} {len(pairs)}")
-    if len(pairs) > 8000:
-        break
-    wcounts = apply_merge(wcounts, pair)
+bpe = BPETokenizer()
+
+merge_list = bpe.train(wcounts)
+print(f"Done: {len(merge_list)} tokens")

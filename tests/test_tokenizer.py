@@ -54,7 +54,7 @@ def test_punct_only():
 def training_sentences():
     curr_path = Path(__file__)
     root = curr_path.parent.parent
-    path = os.path.join(root, "data/processed/train.tsv")
+    path = os.path.join(root, "data/processed/smalltrain.tsv")
     print(f"path is {path}")
     with open(path, encoding="utf-8") as f:
         return [part for line in f for part in line.rstrip().split("\t") ]
