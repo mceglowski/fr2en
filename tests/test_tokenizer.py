@@ -1,10 +1,13 @@
 from fr2en.tokenizer import split_words
+from fr2en.tokenizer import apply_merge
+from fr2en.tokenizer import NUMERIC
+
 import re
 import pytest
 import os
 from pathlib import Path
+from collections import Counter
 
-NUMERIC = "01234567989" # need to define explicitly since Python definition is too broad
 
 CASES = [
         ("Mark my words", [" Mark", " my", " words"]),
@@ -72,7 +75,7 @@ def test_no_spaces_in_word(training_words):
 def test_all_single_digits(training_words):
     for w in training_words:
         w = w.removeprefix(' ')
-        if w in NUMERIC
+        if all(ch in NUMERIC for ch in w):
              assert len(w) == 1
 
 def test_invariant_types(training_words):
@@ -90,7 +93,7 @@ def test_invariant_types(training_words):
             
         # punctuation strings must not contain a number
         else:
-            assert not any(l.isnumeric() for l in w)
+            assert not any(l in NUMERIC for l in w)
                 
             
 def test_round_trip(training_sentences):
@@ -99,3 +102,9 @@ def test_round_trip(training_sentences):
         round_trip = ''.join(split_words(l))
         assert ' ' + l == round_trip
         
+
+def test_merge():
+    merge_me = ('a', 'a')
+    table = Counter({('a', 'a', 'a'): 12, ('a', 'a', 'a', 'a') :14})
+    merged = apply_merge(table, merge_me)
+    
