@@ -1,6 +1,7 @@
 from fr2en.tokenizer import split_words
 from fr2en.tokenizer import apply_merge
 from fr2en.tokenizer import NUMERIC
+from fr2en.tokenizer import BPETokenizer
 
 import re
 import pytest
@@ -63,6 +64,12 @@ def training_sentences():
 def training_words(training_sentences):
     return [word for line in training_sentences for word in split_words(line)]
     
+@pytest.fixture(scope="module")
+def bpe():
+    tokenizer = BPETokenizer()
+    tokenizer.load("trained_small_model.json")
+    return tokenizer
+    
         
 def test_no_empty_strings(training_words):
     for w in training_words:
@@ -102,9 +109,40 @@ def test_round_trip(training_sentences):
         round_trip = ''.join(split_words(l))
         assert ' ' + l == round_trip
         
+def test_encode_decode_round_trip(bpe):
+    for line in CASES:
+        s = line[0]
+        enc = bpe.encode(s)
+        dec = bpe.decode(enc)
+        assert dec == s
+        
+def test_encode_unknown(bpe):
+    s = "Here's a sentence with 时间 some mandarin text"
+    enc = bpe.encode(s)
+    dec = bpe.decode(enc)
+    assert dec == "Here's a sentence with <unk><unk> some mandarin text"
 
-def test_merge():
+def test_duplicate_merge():
     merge_me = ('a', 'a')
     table = Counter({('a', 'a', 'a'): 12, ('a', 'a', 'a', 'a') :14})
     merged = apply_merge(table, merge_me)
+    assert merged == Counter({('aa','aa'): 14, ('aa', 'a'): 12})
+    
+
+def test_basic_merge():
+    merge_me = ('a', 'xo')
+    table = Counter({('a', 'a', 'xo'): 12, ('a', 'a', 'a', 'a') :14})
+    merged = apply_merge(table, merge_me)
+    assert merged == Counter({('a','a', 'a', 'a'): 14, ('a', 'axo'): 12})
+    
+def test_collision_merge():
+    p1 = ('a', 'bo')
+    p2 = ('ab' , 'o')
+    table = Counter({('ab', 'o'): 12, ('a', 'bo') :14})
+    merged = apply_merge(table, p1)
+    merged = apply_merge(merged, p2)
+    assert merged == Counter({('abo',): 26})
+    
+def test_encode():
+    tokenizer = BPETokenizer()
     

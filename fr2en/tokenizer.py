@@ -1,18 +1,69 @@
 import re
 from collections import Counter
+import json 
+import os
+from enum import StrEnum
+
 
 NUMERIC = "0123456789" # need to define explicitly since Python definition is too broad
 
-
+class Tokens(StrEnum):
+    UNKNOWN = "<unk>"
+    PADDING = "<pad>"
+    START   = "<bos>"
+    END     = "<eos>"
+        
 class BPETokenizer:
     
-    def train(self, wcounts: Counter, desired_size=8000):
+    def __init__(self):
         self.merge_list = []
-        self.vocab = set()
+        self.ordered_vocab = []
+        self.id_lookup = {}
+    
+    def save(self, filename):
+        # TODO check file already exists
+        data = {
+                'ordered_vocab' : self.ordered_vocab,
+                'merge_list' : self.merge_list
+                }
+        
+        with open(filename, "w", encoding="utf-8") as f:
+            json.dump(data, f, indent=4, ensure_ascii=False)
+    
+            
+    def load(self, filename):
+        data = {}
+        self.reset()
+        path = os.path.join(DATADIR, filename)
+        with open(path, "r", encoding="utf-8") as f:
+           data = json.load(f)
+        
+        # json stores a list, we want tuples
+        ml = data['merge_list']
+        for m in ml:
+            self.merge_list.append(tuple(m))
+        
+        self.ordered_vocab = data['ordered_vocab']
+        self.id_lookup = {}
+        for index, tok in enumerate(self.ordered_vocab):
+            self.id_lookup[tok] = index
+            
+    def train(self, wcounts: Counter, desired_size=8000):
+        
+        self.reset()
+    
         for k in wcounts.keys():
             for letter in k:
                 self.vocab.add(letter)
-                
+        
+        # add special tokens 
+        for t in Tokens:
+            self.ordered_vocab.append(t)
+        
+        # add base vocabulary
+        for k in sorted(self.vocab):
+            self.ordered_vocab.append(k)
+        
         print(len(self.vocab))
         while len(self.vocab) < desired_size:
         
@@ -27,12 +78,59 @@ class BPETokenizer:
             if not len(self.vocab) % 200:
                 print(f"what: <<{pair}>> {cnt} vocab: {len(self.vocab)}")
             wcounts = apply_merge(wcounts, pair)
-            self.vocab.add(''.join(pair))
+            
+            tok  = ''.join(pair)
+            if tok not in self.vocab:
+                self.vocab.add(tok)
+                self.ordered_vocab.append(tok)
+                
             self.merge_list.append(pair)
 
         #print(f"final vocab {self.vocab}")
-        self.vocab_size = len(self.vocab)
+        for index, tok in enumerate(self.ordered_vocab):
+            self.id_lookup[tok] = index
+            
         return self.merge_list
+    
+    def reset(self):
+        self.merge_list = []
+        self.vocab = set()
+    
+    def decode(self, word_list):
+        out = []
+        for word in word_list:
+            w = []
+            for id in word:
+                tok = self.ordered_vocab[id]
+                w.append(tok)
+            out.append(''.join(w))
+            
+        bak = ''.join(out)
+        assert bak[0] == ' '
+        return bak[1:]
+            
+    def encode(self, text):
+        words = split_words(text)
+        encoded = []
+        for w in words:
+            nw = tuple(w)
+            for pair in self.merge_list:
+                if pair[1] in nw: # pair[1] to avoid initial space, which matches many
+                    nw = merge_word(nw, pair)                
+            encoded.append(nw)
+        
+        wlist = []
+        for merged in encoded:
+            idlist = [self.get_id(tok) for tok in merged]
+            wlist.append(idlist)
+        return wlist
+        
+    def get_id(self, tok):
+        if tok in self.id_lookup:
+            return self.id_lookup[tok]
+        else: 
+            return self.id_lookup[Tokens.UNKNOWN]
+            
 
 def split_words(sentence: str) -> list[str]:
     
@@ -101,11 +199,12 @@ def apply_merge(table: Counter, pair):
 def merge_word(word, pair):
 
     new_word = []
+    assert type(pair) is tuple
     
     # short circuit failures
     if pair[0] not in word:
         return word
-        
+
     i = 0    
     while i < len(word):        
         if i+1 == len(word): 
