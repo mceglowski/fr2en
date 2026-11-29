@@ -2,6 +2,7 @@ from fr2en.tokenizer import split_words
 from fr2en.tokenizer import apply_merge
 from fr2en.tokenizer import NUMERIC
 from fr2en.tokenizer import BPETokenizer
+from fr2en.tokenizer import Tokens
 
 import re
 import pytest
@@ -9,6 +10,7 @@ import os
 from pathlib import Path
 from collections import Counter
 
+DATADIR = "data/processed"
 
 CASES = [
         ("Mark my words", [" Mark", " my", " words"]),
@@ -67,7 +69,11 @@ def training_words(training_sentences):
 @pytest.fixture(scope="module")
 def bpe():
     tokenizer = BPETokenizer()
-    tokenizer.load("trained_small_model.json")
+    fname = "trained_small_model.json"
+    curr_path = Path(__file__)
+    root = curr_path.parent.parent
+    path = os.path.join(root, "data/processed/", fname)
+    tokenizer.load(path)
     return tokenizer
     
         
@@ -113,6 +119,7 @@ def test_encode_decode_round_trip(bpe):
     for line in CASES:
         s = line[0]
         enc = bpe.encode(s)
+        print(enc)
         dec = bpe.decode(enc)
         assert dec == s
         
@@ -146,3 +153,31 @@ def test_collision_merge():
 def test_encode():
     tokenizer = BPETokenizer()
     
+def test_bos(bpe):
+    s = "here is a sentence"
+    enc = bpe.encode(s)
+    tokval = bpe.id_lookup[Tokens.START]
+    enc.insert(0,tokval)
+    dec = bpe.decode(enc)
+    assert dec == s
+    
+def test_eos(bpe):
+    s = "here is a sentence"
+    enc = bpe.encode(s)
+    tokval = bpe.id_lookup[Tokens.END]
+    enc.insert(2,tokval)
+    dec = bpe.decode(enc)
+    assert dec == "here is"
+    
+def test_pad(bpe):
+    s = "here is a sentence"
+    enc = bpe.encode(s)
+    tokval = bpe.id_lookup[Tokens.PADDING]
+    enc.insert(2,tokval)
+    dec = bpe.decode(enc)
+    assert dec == s
+    
+def test_decode_empty(bpe):
+    v = []
+    dec = bpe.decode(v)
+    assert dec == ''

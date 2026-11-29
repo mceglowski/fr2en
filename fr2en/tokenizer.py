@@ -1,7 +1,5 @@
-import re
 from collections import Counter
 import json 
-import os
 from enum import StrEnum
 
 
@@ -19,7 +17,9 @@ class BPETokenizer:
         self.merge_list = []
         self.ordered_vocab = []
         self.id_lookup = {}
-    
+        self.memoized_merge = {}
+        self.vocab = set()
+        
     def save(self, filename):
         # TODO check file already exists
         data = {
@@ -34,8 +34,7 @@ class BPETokenizer:
     def load(self, filename):
         data = {}
         self.reset()
-        path = os.path.join(DATADIR, filename)
-        with open(path, "r", encoding="utf-8") as f:
+        with open(filename, "r", encoding="utf-8") as f:
            data = json.load(f)
         
         # json stores a list, we want tuples
@@ -94,19 +93,25 @@ class BPETokenizer:
     
     def reset(self):
         self.merge_list = []
-        self.vocab = set()
+        self.ordered_vocab = []
+        self.id_lookup = {}
+        self.memoized_merge = {}
+        
     
-    def decode(self, word_list):
+    def decode(self, tokens):
         out = []
-        for word in word_list:
-            w = []
-            for id in word:
-                tok = self.ordered_vocab[id]
-                w.append(tok)
-            out.append(''.join(w))
+        for id in tokens:
+            tok = self.ordered_vocab[id]
+            if tok == Tokens.START or tok == Tokens.PADDING:    
+                pass
+            elif tok == Tokens.END:
+                print(f"EQUALS END {out}")
+                break
+            else:
+                out.append(tok)
             
         bak = ''.join(out)
-        assert bak[0] == ' '
+        #assert bak[0] == ' '
         return bak[1:]
             
     def encode(self, text):
@@ -114,16 +119,21 @@ class BPETokenizer:
         encoded = []
         for w in words:
             nw = tuple(w)
-            for pair in self.merge_list:
-                if pair[1] in nw: # pair[1] to avoid initial space, which matches many
-                    nw = merge_word(nw, pair)                
-            encoded.append(nw)
+            
+            if w in self.memoized_merge:
+                nw = self.memoized_merge[w]
+            else:
+                for pair in self.merge_list:
+                    if pair[1] in nw: # pair[1] to avoid initial space, which matches many
+                        nw = merge_word(nw, pair)                
+            encoded.append([x for x in nw])
         
-        wlist = []
+        out = []
         for merged in encoded:
             idlist = [self.get_id(tok) for tok in merged]
-            wlist.append(idlist)
-        return wlist
+            for id in idlist:
+                out.append(id)
+        return out
         
     def get_id(self, tok):
         if tok in self.id_lookup:
@@ -227,9 +237,3 @@ def top_result(table):
     val     = lowest[1]
     return lstring, val
     
-def vocab_size(table):
-    c = Counter()
-    for elem in table.keys():
-        for letter in elem:
-            c[letter] += 1
-    return len(c.keys())

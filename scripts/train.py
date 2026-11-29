@@ -3,7 +3,6 @@ from fr2en.tokenizer import count_words
 from fr2en.tokenizer import count_pairs
 from fr2en.tokenizer import top_result
 from fr2en.tokenizer import apply_merge
-from fr2en.tokenizer import vocab_size
 
 from fr2en.tokenizer import BPETokenizer
 
@@ -25,11 +24,10 @@ fname = "trained_small_model.json"
 path = os.path.join(DATADIR, fname)
 if os.path.exists(path):
     print("found stored")
-    bpe.load(fname)
+    bpe.load(path)
 else:
     print(f"not found {path}")
-    exit()
-    
+    fname = "smalltrain.tsv"    
     trainpath = os.path.join(DATADIR, fname)
     with open(trainpath, encoding="utf-8") as f:
         words = [word for line in f 
