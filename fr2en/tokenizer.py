@@ -1,6 +1,7 @@
 from collections import Counter
 import json 
 from enum import StrEnum
+from fr2en.config import VOCABULARY_SIZE
 
 
 NUMERIC = "0123456789" # need to define explicitly since Python definition is too broad
@@ -46,8 +47,10 @@ class BPETokenizer:
         self.id_lookup = {}
         for index, tok in enumerate(self.ordered_vocab):
             self.id_lookup[tok] = index
-            
-    def train(self, wcounts: Counter, desired_size=8000):
+     
+    def pad_id(self):
+        return self.id_lookup[Tokens.PADDING]       
+    def train(self, wcounts: Counter, desired_size=VOCABULARY_SIZE):
         
         self.reset()
     
