@@ -10,6 +10,7 @@ dependencies = [
 
 [dependency-groups]
 dev = [
+    "ipython>=9.19.1",
     "pytest>=9.1.1",
 ]
 
