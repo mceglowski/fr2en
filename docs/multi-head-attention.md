@@ -182,9 +182,82 @@ and `.view()` refuses; use `.contiguous().view(...)` or `.reshape(...)`.
   behaviour rather than numbers, and would catch a scrambled split.
 - **Divisibility:** `pytest.raises` confirms `d_model = 10, H = 3` is rejected.
 
-Then the **comparison harness** copies identical weights into your module and
-`nn.MultiheadAttention`, runs both on the same input and mask, and compares
-outputs.
+Behaviour tests should include a **counter-check** proving the test *can* fail:
+without the mask, the change at the masked position must alter the output; with
+a causal mask, the last position must change. Otherwise a module that ignored
+its input would pass.
+
+## The comparison harness
+
+`tests/test_mha_reference.py` copies identical weights into `MultiHeadAttention`
+and `nn.MultiheadAttention`, runs both on the same inputs and masks, and checks
+the outputs agree with `torch.testing.assert_close`.
+
+### How the weights line up
+
+| fr2en | `nn.MultiheadAttention` |
+|---|---|
+| `w_q.weight`, `w_k.weight`, `w_v.weight` | `in_proj_weight`: the three stacked as rows, shape `(3·d_model, d_model)`, order q, k, v |
+| `w_q.bias`, `w_k.bias`, `w_v.bias` | `in_proj_bias`, shape `(3·d_model,)` |
+| `w_o.weight`, `w_o.bias` | `out_proj.weight`, `out_proj.bias` |
+
+`nn.Linear` stores weights as `(out_features, in_features)`, and so does
+PyTorch's packed matrix, so copying needs `torch.cat` but no transposes.
+Copies happen inside `torch.no_grad()` with `.copy_()`. The reference is built
+with `dropout=0.0` and `batch_first=True` (its default layout is `(T, B, d_model)`).
+
+### How the masks translate
+
+`nn.MultiheadAttention`'s boolean masks also mean **True = masked**, so no `~`
+is needed (unlike `F.scaled_dot_product_attention`). Only the shapes differ:
+
+| fr2en mask | Shape | `nn.MultiheadAttention` argument | Shape |
+|---|---|---|---|
+| padding | `(B, 1, 1, Tk)` | `key_padding_mask` | `(B, Tk)` |
+| causal | `(1, 1, T, T)` | `attn_mask` | `(T, T)` |
+| padding \| causal | `(B, 1, T, T)` | `attn_mask`, one per (sentence, head) | `(B·H, T, T)` |
+
+### What it covers
+
+| Test | Setup |
+|---|---|
+| self-attention, unmasked | `Tq == Tk` |
+| cross-attention, unmasked | `Tq ≠ Tk` |
+| cross-attention + padding mask | padding on the key side |
+| self-attention + causal mask | decoder without padding |
+| self-attention + causal \| padding | the real decoder mask |
+| harness check | other weights disagree; copied weights agree |
+
+Each runs over three size configurations (distinct dimensions, plus a
+single-head case) and five seeds.
+
+### Checking that the harness can fail
+
+Swapping in the classic broken split (reshaping straight to `(B, H, T, d_k)`)
+made 51 of 76 comparisons fail. The 25 that still passed were exactly the
+single-head cases, where the broken split happens to be equivalent — the
+concrete reason behaviour tests need several heads. The behaviour tests in
+`test_attention.py` caught the same bug independently. A test suite you've
+never seen fail is a test suite you can't fully trust; deliberately breaking
+the code once is a cheap way to find out.
+
+## Building it in small steps
+
+The order that worked:
+
+1. Explore `nn.Linear` in IPython: output shape = input shape with the last
+   dimension replaced; weights stored `(out, in)`; parameters = `in·out + out`.
+2. Write a toy `nn.Module`; see that layers stored in a plain list aren't
+   registered (use `nn.ModuleList`).
+3. Explore the split on an `arange` tensor with distinct sizes; see why the
+   direct reshape is wrong and when `view` fails after `transpose`.
+4. Write `split` and `merge` as standalone functions with round-trip and
+   content tests (including merging a fresh, contiguous tensor).
+5. Assemble the module: shape tests, parameter count `4·(d_model² + d_model)`,
+   rejected configurations.
+6. Behaviour tests for padding and causal masking, with counter-checks.
+7. Hyperparameters into `config.py`.
+8. The comparison harness.
 
 ## Questions to check your understanding
 
