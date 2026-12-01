@@ -1,11 +1,15 @@
 from fr2en.layers import softmax
 from fr2en.layers import scaled_dot_product_attention
+from fr2en.layers import split
+from fr2en.layers import merge
+
 from fr2en.masks import causal_mask
 from fr2en.masks import padding_mask
 
 import torch
 import math
 import torch.nn.functional as F
+import pytest
 
 def test_softmax():
     vec = torch.tensor([1,2,8])
@@ -160,5 +164,37 @@ def test_compare_torch_attention_causal_mask():
         lib_attention = F.scaled_dot_product_attention(Q, K, V, ~mask) # note ~ inversion
         torch.testing.assert_close(attention, lib_attention)
         
+def test_split():
+    B, T, d_model, H = 1, 5, 18, 3
+    r = B * T * d_model
+    mid = torch.tensor([[ 6,  7,  8,  9, 10, 11],
+          [24, 25, 26, 27, 28, 29],
+          [42, 43, 44, 45, 46, 47],
+          [60, 61, 62, 63, 64, 65],
+          [78, 79, 80, 81, 82, 83]])
+    vec = torch.arange(r).reshape(B, T, d_model)
+    sp = split(vec, H)
+    print(sp)
+    assert torch.equal(sp[0,1], mid)
+    assert sp.shape == (B, H, T, d_model // H) 
         
+def test_split_zero_multiple():
+    B, T, d_model, d_k = 1, 3, 18, 0
+    r = B * T * d_model
+    vec = torch.arange(r).reshape(B, T, d_model)
+    with pytest.raises(AssertionError):
+        sp = split(vec, d_k)
+    
+def test_split_merge_round_trip():
+    B, T, d_model, H = 2, 7, 18, 3
+    r = B * T * d_model
+    vec = torch.arange(r).reshape(B, T, d_model)
+    assert torch.equal(vec, merge(split(vec, H)))
+    
+def test_single_head():
+    B, T, d_model, H = 2, 3, 6, 1
+    r = B * T * d_model
+    vec = torch.arange(r).reshape(B, T, d_model)
+    sp = split(vec, H)
+    assert torch.equal(vec, sp[:,0])
     

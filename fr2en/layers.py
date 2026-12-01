@@ -51,3 +51,24 @@ def softmax(m, dim):
     out = raised / rsum
     
     return out
+
+def split(vec, H):
+    B, T, d_model = vec.shape
+    
+    # sanity check number of heads
+    assert H > 0
+    assert d_model % H == 0
+    
+    d_k = d_model // H
+    
+    a = vec.reshape((B, T, H, d_k))
+    b = a.transpose(1,2)
+    return b
+
+def merge(vec):
+    B, H, T, d_k = vec.shape
+    a = vec.transpose(1,2)
+    b = a.reshape(B, T, H * d_k)
+    return b
+    
+    
