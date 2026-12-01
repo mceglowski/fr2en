@@ -224,7 +224,76 @@ def test_mha_element_count():
     pcount = sum(p.numel() for p in m.parameters()) 
     assert pcount == 4 * (d * d + d)
     
+def test_mha_pad_masking_works(): 
+    
+    # this test changes some matrix values that are supposed to be masked,
+    # if the masking is working correctly, the outputs should be identical 
+    
+    B, T, d_model, H = 2, 7, 16, 2
+    pad_id = 1
+    torch.manual_seed(42)
+    torch.set_printoptions(sci_mode=False)
+
+    t = make_tensor(B, T, d_model)
+    ids = torch.full((B, T), 5)
+    ids[0, 3:] = pad_id
+    
+    # make a duplicate tensor, and alter the values at positions that should be masked
+    x = t.clone()
+    x[0, 3:] = torch.randn_like(x[0, 3:])
+    
+    mask = padding_mask(ids, pad_id)
+    
+    m = MultiHeadAttention(d_model, H)
+  
+    t1 = m(t,t, mask)
+    x1 = m(t,x, mask) # queries should come from the unchanged input
+
+    assert torch.allclose(t1, x1)
+   
+    # make sure this test fails if the mask is absent
+    t2 = m(t,t)
+    x2 = m(t,x)
+    
+    assert not torch.allclose(t2, x2)
+    
+def test_mha_causal_masking_works(): 
+    
+    # this test changes some matrix values that are supposed to be masked,
+    # if the masking is working correctly, the outputs should be identical 
+    
+    B, T, d_model, H = 3, 7, 22, 2
+    pad_id = 1
+    torch.manual_seed(42)
+    torch.set_printoptions(sci_mode=False)
+
+    t = make_tensor(B, T, d_model)
+   
+    # make a duplicate tensor, and alter the last token vector
+    x = t.clone()
+    x[:, -1] = torch.randn_like(x[:, -1])
+    
+    mask = causal_mask(T)
+    
+    m = MultiHeadAttention(d_model, H)
+  
+    t1 = m(t,t, mask)
+    x1 = m(t,x, mask) 
+    
+    # these two matrices should be different
+    assert not torch.allclose(t1, x1)
+
+    # everything up to the last row should be the same
+    assert torch.allclose(t1[:, :-1], x1[:, :-1])
+   
+    # the last row specifically must differ
+    assert not torch.allclose(t1[:, -1], x1[:, -1])
+  
+    
+  
+
+    
 def make_tensor(B, T, d_model):
     r = B * T * d_model
-    torch.manual_seed(42)
     return torch.randn(r, dtype=torch.float).reshape(B, T, d_model)
+    

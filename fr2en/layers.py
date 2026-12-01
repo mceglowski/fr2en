@@ -10,7 +10,6 @@ class MultiHeadAttention(nn.Module):
         super().__init__()
         
         assert d_model % n_heads == 0
-        d_k = d_model // n_heads
         self.n_heads = n_heads
         
         self.w_q = nn.Linear(d_model, d_model)
