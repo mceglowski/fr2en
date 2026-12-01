@@ -53,6 +53,11 @@ def test_broadcast(vectors):
                 assert e == float(1)
                 
     
+def test_padding_input_shape():
+    pvec = torch.ones((2,2,4,1))
+    with pytest.raises(AssertionError):
+        pmask = padding_mask(pvec, pad_id)
+    
 def test_causal_shape():
     n = 100
     m = causal_mask(n)

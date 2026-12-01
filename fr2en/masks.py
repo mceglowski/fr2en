@@ -2,7 +2,7 @@ import torch
 
 # mask convention = true means masked, false means unmasked
 def padding_mask(id_tensor, pad_id):
-    
+    assert id_tensor.dim() == 2
     # return a mask of shape (num_entries, 1, 1, longest_sequence)
     return (id_tensor == pad_id)[:, None, None, :]
     

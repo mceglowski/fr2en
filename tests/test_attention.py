@@ -56,7 +56,7 @@ def test_uniform_attention_with_causal_mask():
           [1.5000, 1.5000],
           [2.0000, 2.0000],
         ])
-    assert torch.allclose(attention[-2,-1], expected)
+    assert torch.allclose(attention, expected.expand_as(attention))
     
 def test_uniform_attention_no_causal_mask():
 
@@ -106,25 +106,59 @@ def test_compare_torch_attention_masked():
     B, H, Tq, Tk, d_k = 2, 3, 4, 5, 6
 
     pad_id = 1
-    
-    lengths = torch.randint(1, Tk + 1, (B,))
+        
     positions = torch.arange(Tk)
     
-    is_pad = positions[None, :] >= lengths[:, None]     # (1, Tk) vs (B, 1) → (B, Tk)
-    
-    # generate some fake IDs
-    ids = torch.randint(4, 100, (B, Tk))
-    ids[is_pad] = pad_id
-    
-    mask = padding_mask(ids, pad_id)
-   
-    for i in range(10):
+
+    for i in range(10): 
         torch.manual_seed(i)
+        
+        lengths = torch.randint(1, Tk + 1, (B,))
+        is_pad = positions[None, :] >= lengths[:, None]     # (1, Tk) vs (B, 1) → (B, Tk)
+         # generate some fake IDs
+        ids = torch.randint(4, 100, (B, Tk))
+        ids[is_pad] = pad_id
+        
+        mask = padding_mask(ids, pad_id)
+
+
         Q = torch.randn((B, H, Tq, d_k))
         K = torch.randn((B, H, Tk, d_k))
         V = torch.randn((B, H, Tk, d_k))
         attention = scaled_dot_product_attention(Q, K, V, mask)
         lib_attention = F.scaled_dot_product_attention(Q, K, V, ~mask) # note ~ inversion
         torch.testing.assert_close(attention, lib_attention)
+    
+def test_compare_torch_attention_causal_mask():
+
+    B, H, T, d_k = 2, 3,  5, 6
+
+    pad_id = 1
+        
+    positions = torch.arange(T)
+    
+    cmask = causal_mask(T)
+    
+    for i in range(10): 
+        torch.manual_seed(i)
+        
+        lengths = torch.randint(1, T + 1, (B,))
+        is_pad = positions[None, :] >= lengths[:, None]     # (1, Tk) vs (B, 1) → (B, Tk)
+         # generate some fake IDs
+        ids = torch.randint(4, 100, (B, T))
+        ids[is_pad] = pad_id
+        
+        pmask = padding_mask(ids, pad_id)
+        
+        mask = cmask | pmask
+        assert mask.shape == (B, 1, T, T)
+
+        Q = torch.randn((B, H, T, d_k))
+        K = torch.randn((B, H, T, d_k))
+        V = torch.randn((B, H, T, d_k))
+        attention = scaled_dot_product_attention(Q, K, V, mask)
+        lib_attention = F.scaled_dot_product_attention(Q, K, V, ~mask) # note ~ inversion
+        torch.testing.assert_close(attention, lib_attention)
+        
         
     
