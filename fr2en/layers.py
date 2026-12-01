@@ -2,8 +2,27 @@ import math
 import torch
 from torch import nn
 
-
-
+class FeedForward(nn.Module):
+    
+    def __init__(self, d_model: int, d_ff: int):
+        
+        super().__init__()
+        
+        self.in_layer = nn.Linear(d_model, d_ff)
+        self.out_layer = nn.Linear(d_ff, d_model)
+        self.activate = nn.ReLU()
+    
+    def forward(self, t):
+        # project to d_ff
+        expanded = self.in_layer(t)
+        
+        # activate
+        activated = self.activate(expanded)
+        out = self.out_layer(activated)
+        return out
+        
+        
+        
 class MultiHeadAttention(nn.Module):
     
     def __init__(self, d_model: int, n_heads: int):
