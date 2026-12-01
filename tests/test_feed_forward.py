@@ -1,4 +1,5 @@
 import torch
+import pytest
 
 from fr2en.layers import FeedForward
 
@@ -9,8 +10,7 @@ def make_tensor(B, T, d_model):
 @pytest.fixture(autouse=True)
 def seed_rng():
     torch.manual_seed(99)
-    yield                 # the test runs here
-    # anything after yield runs once the test finishes
+    
     
 def test_ff_return_shape():
     B, T, d_model = 5, 7, 12
@@ -46,7 +46,6 @@ def test_ff_token_change():
     
     # non-edited rows should be identical
     assert torch.allclose(t_res[3,:-1], x_res[3,:-1])
-    assert torch.allclose(t_res[:2,], x_res[:2,])
     for i in range(B):
         if i != 3:
             assert torch.allclose(t_res[i,:], x_res[i,:])
