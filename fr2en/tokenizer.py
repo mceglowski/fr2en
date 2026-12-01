@@ -88,7 +88,6 @@ class BPETokenizer:
                 
             self.merge_list.append(pair)
 
-        #print(f"final vocab {self.vocab}")
         for index, tok in enumerate(self.ordered_vocab):
             self.id_lookup[tok] = index
             
@@ -108,7 +107,6 @@ class BPETokenizer:
             if tok == Tokens.START or tok == Tokens.PADDING:    
                 pass
             elif tok == Tokens.END:
-                print(f"EQUALS END {out}")
                 break
             else:
                 out.append(tok)
