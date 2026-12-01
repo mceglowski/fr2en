@@ -1,6 +1,48 @@
 import math
 import torch
+from torch import nn
 
+
+
+class MultiHeadAttention(nn.Module):
+    
+    def __init__(self, d_model: int, n_heads: int):
+        super().__init__()
+        
+        assert d_model % n_heads == 0
+        d_k = d_model // n_heads
+        self.n_heads = n_heads
+        
+        self.w_q = nn.Linear(d_model, d_model)
+        self.w_k = nn.Linear(d_model, d_model)
+        self.w_v = nn.Linear(d_model, d_model)
+        self.w_o = nn.Linear(d_model, d_model)
+
+    def forward(self, x_q, x_kv, mask=None):
+        
+        # x_q will equal x_kv in self-attention
+        assert len(x_q.shape)  == 3 # (B, Tq, d_model)
+        assert len(x_kv.shape) == 3 # (B, Tk, d_model)
+        
+        # project 
+        proj_q = self.w_q(x_q)
+        proj_k = self.w_k(x_kv)
+        proj_v = self.w_v(x_kv)
+        
+        # split
+        split_q = split(proj_q, self.n_heads)
+        split_k = split(proj_k, self.n_heads)
+        split_v = split(proj_v, self.n_heads)
+        
+        # attend
+        a  = scaled_dot_product_attention(split_q, split_k, split_v, mask)
+        
+        # merge
+        merged = merge(a)
+        proj_out = self.w_o(merged)
+        return proj_out
+        
+        
 def scaled_dot_product_attention(Q, K, V, mask = None):
 
     # Q: batch, heads, query_len, d_k

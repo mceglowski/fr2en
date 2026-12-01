@@ -2,6 +2,7 @@ from fr2en.layers import softmax
 from fr2en.layers import scaled_dot_product_attention
 from fr2en.layers import split
 from fr2en.layers import merge
+from fr2en.layers import MultiHeadAttention
 
 from fr2en.masks import causal_mask
 from fr2en.masks import padding_mask
@@ -166,12 +167,13 @@ def test_compare_torch_attention_causal_mask():
         
 def test_split():
     B, T, d_model, H = 1, 5, 18, 3
-    r = B * T * d_model
+
     mid = torch.tensor([[ 6,  7,  8,  9, 10, 11],
           [24, 25, 26, 27, 28, 29],
           [42, 43, 44, 45, 46, 47],
           [60, 61, 62, 63, 64, 65],
           [78, 79, 80, 81, 82, 83]])
+    r = B * T * d_model
     vec = torch.arange(r).reshape(B, T, d_model)
     sp = split(vec, H)
     print(sp)
@@ -180,21 +182,49 @@ def test_split():
         
 def test_split_zero_multiple():
     B, T, d_model, d_k = 1, 3, 18, 0
-    r = B * T * d_model
-    vec = torch.arange(r).reshape(B, T, d_model)
+    vec = make_tensor(B, T, d_model)
     with pytest.raises(AssertionError):
         sp = split(vec, d_k)
     
 def test_split_merge_round_trip():
     B, T, d_model, H = 2, 7, 18, 3
-    r = B * T * d_model
-    vec = torch.arange(r).reshape(B, T, d_model)
+    vec = make_tensor(B, T, d_model)
     assert torch.equal(vec, merge(split(vec, H)))
     
 def test_single_head():
     B, T, d_model, H = 2, 3, 6, 1
-    r = B * T * d_model
-    vec = torch.arange(r).reshape(B, T, d_model)
+    vec = make_tensor(B, T, d_model)
     sp = split(vec, H)
     assert torch.equal(vec, sp[:,0])
     
+def test_mha_output_shape():
+    B, H, T, d_model = 3, 5, 7, 20
+    test_vec = make_tensor(B, T, d_model)
+    m = MultiHeadAttention(d_model, H)
+    bak = m(test_vec, test_vec)
+    assert bak.shape == (B, T, d_model)
+
+def test_mha_cross_output_shape():
+    B, H, Tk, Tq, d_model = 3, 5, 9, 7, 20
+    qv = make_tensor(B, Tq, d_model)
+    kv = make_tensor(B, Tk, d_model)
+    m = MultiHeadAttention(d_model, H)
+    bak = m(qv, kv)
+    assert bak.shape == (B, Tq, d_model)
+    
+def test_mha_bad_configuration():
+    B, H, T, d_model = 3, 5, 7, 19
+    test_vec = make_tensor(B, T, d_model)
+    with pytest.raises(AssertionError):
+        m = MultiHeadAttention(d_model, H)
+
+def test_mha_element_count():
+    H, d = 3, 12
+    m = MultiHeadAttention(d, H)
+    pcount = sum(p.numel() for p in m.parameters()) 
+    assert pcount == 4 * (d * d + d)
+    
+def make_tensor(B, T, d_model):
+    r = B * T * d_model
+    torch.manual_seed(42)
+    return torch.randn(r, dtype=torch.float).reshape(B, T, d_model)
