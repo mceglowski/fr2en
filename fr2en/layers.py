@@ -2,6 +2,58 @@ import math
 import torch
 from torch import nn
 
+
+class TokenEmbedding(nn.Module):
+    
+    def __init__(self, vocab_size, d_model):
+        
+        super().__init__()
+        
+        assert d_model > 0
+        
+        self.d_model = d_model
+        self.embedding  = nn.Embedding(vocab_size, d_model)
+        
+        
+        dev = 1 / math.sqrt(d_model)
+        nn.init.normal_(self.embedding.weight, std=dev)
+        
+    def forward(self, ids):
+        assert len(ids.shape) == 2
+        return self.embedding(ids) * math.sqrt(self.d_model)
+        
+
+class PositionEncoding(nn.Module):
+    
+    def __init__(self, d_model, max_len):
+        
+        super().__init__()
+        
+        PE = []
+        assert d_model % 2 == 0
+        self.max_len = max_len
+        
+        pos = 0
+        for pos in range(max_len) :
+            PE.append([])
+            for j in range(d_model//2):
+
+                v_even = math.sin(pos / math.pow(10000, ( 2*j / d_model)))
+                v_odd  = math.cos(pos / math.pow(10000, (2*j / d_model)))
+                PE[pos].append(v_even)
+                PE[pos].append(v_odd)
+        
+        self.register_buffer("table", torch.tensor(PE))
+        
+    def forward(self, matrix):
+        ms = matrix.shape
+        size = ms[1]
+        assert size <= self.max_len
+        
+        sl = self.table[:size, :]        
+        return sl + matrix
+        
+
 class FeedForward(nn.Module):
     
     def __init__(self, d_model: int, d_ff: int):
