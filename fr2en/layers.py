@@ -3,10 +3,45 @@ import torch
 from torch import nn
 
 
-#   x ─┬──────────────────────────────────────────────┐
-#      └─▶ LN₁ ─▶ self-attention(q=·, kv=·, src_mask) ─▶ dropout ─▶ (+) ─▶ x
-#   x ─┬──────────────────────────────────────────────┐
-#      └─▶ LN₂ ─▶ feed-forward ───────────────────────▶ dropout ─▶ (+) ─▶ out
+class DecoderLayer(nn.Module):
+
+    def __init__(self, d_model, n_heads: int, d_ff: int, dropout):
+    
+        super().__init__()
+        
+        assert d_model > 0
+        assert n_heads > 0
+        assert n_heads < d_model
+        assert not d_model % n_heads
+        
+        self.ln1 = nn.LayerNorm(d_model)
+        self.ln2 = nn.LayerNorm(d_model)
+        self.ln3 = nn.LayerNorm(d_model)
+        
+        self.cross_attention = MultiHeadAttention(d_model, n_heads)
+        self.self_attention  = MultiHeadAttention(d_model, n_heads)
+        self.ff              = FeedForward(d_model, d_ff)
+        
+        self.dropout = nn.Dropout(dropout)
+        
+    
+    def forward(self, v, memory, src_mask=None, tgt_mask=None):
+        
+        # layer 1
+        normed = self.ln1(v)
+        self_a = self.self_attention(normed, normed, tgt_mask)
+        v = v + self.dropout(self_a)
+        
+        # layer 2
+        norm2 = self.ln2(v)
+        cross = self.cross_attention(norm2, memory, src_mask)
+        v = v + self.dropout(cross)
+        
+        # layer 3
+        norm3 = self.ln3(v)
+        ff    = self.ff(norm3)
+        return v + self.dropout(ff)
+
 
 class EncoderLayer(nn.Module):
     

@@ -62,7 +62,7 @@ def test_encoder_sentence_independence():
     
 
 def test_encoder_dropout():
-    H,  d_model, d_ff, dropout = 10, 980, 13000, 0.2
+    H,  d_model, d_ff, dropout = 2, 98, 130, 0.2
     
     v = make_tensor(d_model)
     e = EncoderLayer(d_model, H, d_ff, dropout)
