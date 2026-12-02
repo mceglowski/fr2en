@@ -3,6 +3,39 @@ import torch
 from torch import nn
 
 
+class Encoder(nn.Module):
+    
+    def __init__(self, n_layers, d_model, n_heads, d_ff, dropout):
+        
+        super().__init__()
+        
+        self.layers = nn.ModuleList()
+        for i in range(n_layers):
+            self.layers.append(EncoderLayer(d_model, n_heads, d_ff, dropout))
+        self.norm = nn.LayerNorm(d_model)
+        
+    def forward(self, x, src_mask=None):
+        for layer in self.layers:
+            x = layer(x, src_mask)
+        return self.norm(x)
+        
+            
+class Decoder(nn.Module):
+    
+    def __init__(self, n_layers, d_model, n_heads: int, d_ff: int, dropout):
+        
+        super().__init__()
+        
+        self.layers = nn.ModuleList()
+        for i in range(n_layers):
+            self.layers.append(DecoderLayer(d_model, n_heads, d_ff, dropout))
+        self.norm =nn.LayerNorm(d_model)
+        
+    def forward(self, x, memory, tgt_mask=None, src_mask=None):
+        for layer in self.layers:
+            x = layer(x, memory, src_mask=src_mask, tgt_mask=tgt_mask)
+        return self.norm(x)
+        
 class DecoderLayer(nn.Module):
 
     def __init__(self, d_model, n_heads: int, d_ff: int, dropout):
