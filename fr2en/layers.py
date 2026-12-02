@@ -3,6 +3,50 @@ import torch
 from torch import nn
 
 
+#   x ─┬──────────────────────────────────────────────┐
+#      └─▶ LN₁ ─▶ self-attention(q=·, kv=·, src_mask) ─▶ dropout ─▶ (+) ─▶ x
+#   x ─┬──────────────────────────────────────────────┐
+#      └─▶ LN₂ ─▶ feed-forward ───────────────────────▶ dropout ─▶ (+) ─▶ out
+
+class EncoderLayer(nn.Module):
+    
+    def __init__(self, d_model: int, n_heads: int, d_ff: int, dropout):
+        super().__init__()
+        
+        assert d_model > 0
+        assert n_heads > 0
+        assert n_heads < d_model
+        assert not d_model % n_heads
+        
+        self.ln1         = nn.LayerNorm(d_model)
+        self.attention   = MultiHeadAttention(d_model, n_heads)
+        self.dropout     = nn.Dropout(dropout)
+        
+        self.ln2         = nn.LayerNorm(d_model)
+        self.ff          = FeedForward(d_model, d_ff)
+        
+        
+    def forward(self, v, mask=None):
+        
+        # shape is (B, T, d_model)
+        # layer 1
+        normed = self.ln1(v)
+        
+        attention = self.attention(normed, normed, mask) # self-attention
+        residual  = self.dropout(attention)
+        
+        v = v + residual
+        
+        # layer 2
+        normed2 = self.ln2(v)
+        activated = self.ff(normed2)
+        residual2 = self.dropout(activated)
+        
+        return v + residual2
+
+        
+        
+
 class TokenEmbedding(nn.Module):
     
     def __init__(self, vocab_size, d_model):

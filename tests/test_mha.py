@@ -91,7 +91,6 @@ def test_split():
     r = B * T * d_model
     vec = torch.arange(r).reshape(B, T, d_model)
     sp = split(vec, H)
-    print(sp)
     assert torch.equal(sp[0,1], mid)
     assert sp.shape == (B, H, T, d_model // H) 
         

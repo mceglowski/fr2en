@@ -58,7 +58,6 @@ def training_sentences():
     curr_path = Path(__file__)
     root = curr_path.parent.parent
     path = os.path.join(root, "data/processed/smalltrain.tsv")
-    print(f"path is {path}")
     with open(path, encoding="utf-8") as f:
         return [part for line in f for part in line.rstrip().split("\t") ]
         
@@ -119,7 +118,6 @@ def test_encode_decode_round_trip(bpe):
     for line in CASES:
         s = line[0]
         enc = bpe.encode(s)
-        print(enc)
         dec = bpe.decode(enc)
         assert dec == s
         
