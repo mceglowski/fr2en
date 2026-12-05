@@ -49,7 +49,23 @@ class BPETokenizer:
             self.id_lookup[tok] = index
      
     def pad_id(self):
-        return self.id_lookup[Tokens.PADDING]       
+        if not len(self.ordered_vocab):
+            raise ValueError("tokenizer has no vocabulary loaded")
+        return self.id_lookup[Tokens.PADDING]     
+      
+    def bos_id(self):
+        if not len(self.ordered_vocab):
+            raise ValueError("tokenizer has no vocabulary loaded")
+        return self.id_lookup[Tokens.START]   
+    
+    def eos_id(self):
+        if not len(self.ordered_vocab):
+            raise ValueError("tokenizer has no vocabulary loaded")
+        return self.id_lookup[Tokens.END]   
+          
+    def vocab_size(self):
+        return len(self.ordered_vocab)  
+        
     def train(self, wcounts: Counter, desired_size=VOCABULARY_SIZE):
         
         self.reset()

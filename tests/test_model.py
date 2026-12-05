@@ -3,6 +3,7 @@ from fr2en.config import Config
 from fr2en.config import TINY
 from fr2en.config import DEFAULT
 from fr2en.masks import padding_mask
+from dataclasses import replace
 
 import torch
 import pytest
@@ -95,12 +96,10 @@ def test_model_parameter_count():
     model = Transformer(DEFAULT, 8004, PAD_ID)
     
     num_p = sum(p.numel() for p in model.parameters())
-    print(num_p)
     assert num_p > 5_000_000
     assert num_p < 10_000_000
 
 def test_model_train_eval_dropout():
-    from dataclasses import replace
     
     model = Transformer(replace(CONF, dropout=0.3), VOCAB_SIZE, PAD_ID)
     B, Tk, Tq = 2, 7, 5
